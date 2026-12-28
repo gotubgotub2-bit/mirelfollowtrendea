@@ -246,7 +246,7 @@ function serNet(s){const o=S.serOverride&&S.serOverride[s.id];if(o)return o.base
 function todayKey(){const a=lv(),k=a&&a.live.waktu?teks(a.live.waktu,10):dk(new Date());return k}
 function todayProfit(){const k=todayKey(),calc=sum(today());const o=S.todayOverride&&S.todayOverride.date===k?S.todayOverride:null;return o?o.base+(calc-o.at):calc}
 function getBalance(){const tot=sum(T);const o=S.balOverride;if(o)return o.base+(tot-o.at);return S.start+tot}
-function getEquity(){const b=getBalance();const o=S.eqOverride;if(o)return o.base+(b+floatNow()-o.at);return b+floatNow()}
+function getEquity(){const o=S.eqOverride;if(o){const f=floatNow(),tot=sum(T);return o.base+(f-(o.floatAt||0))+(tot-(o.totAt||0))}return getBalance()+floatNow()}
 function floatNow(){const a=lv();return a?angka(a.live.floating)||0:0}
 function periodNet(p){const[a]=inPerFor(p);const calc=sum(a);const o=S.perOverride&&S.perOverride[p];if(o)return o.base+(calc-o.at);return calc}
 function inPerFor(p){if(p==='all')return[T,S.start];const d=new Date();d.setDate(d.getDate()-Number(p)+1);const k=dk(d),i=T.findIndex(t=>t.close>=k);return i<0?[[],S.start+sum(T)]:[T.slice(i),S.start+sum(T.slice(0,i))]}
@@ -286,9 +286,11 @@ function bars(m){const e=[...m],x=Math.max(...e.map(k=>Math.abs(k[1])),1e-9);ret
 function by(f,keys){const m=new Map((keys||[]).map(k=>[k,0]));T.forEach(t=>{const k=f(t);m.set(k,(m.get(k)||0)+net(t))});return m}
 function cal(){if(!month){const d=T.length?pd(T[T.length-1].close):new Date();month=new Date(d.getFullYear(),d.getMonth(),1)}
  const key=dk(month).slice(0,7),a=T.filter(t=>t.close.startsWith(key)),d={};a.forEach(t=>(d[t.close.slice(0,10)]??=[]).push(t));
- $('mon').textContent=month.toLocaleDateString('id-ID',{month:'long',year:'numeric'});$('monSum').innerHTML=a.length?`<b class="${cl(sum(a))}">${cash(sum(a))}</b> dari ${a.length} trade`:'Tidak ada trade';
+ $('mon').textContent=month.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+ const monNet=Object.keys(d).reduce((s,k)=>s+dayNet(k),0);
+ $('monSum').innerHTML=a.length?`<b class="${cl(monNet)}">${cash(monNet)}</b> dari ${a.length} trade`:'Tidak ada trade';
  let h=['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat((month.getDay()+6)%7);
- for(let i=1,n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();i<=n;i++){const k=key+'-'+pad(i),t=d[k],v=t?sum(t):0;h+=`<button ${t?`data-day="${k}" class="${v>0?'p':v<0?'n':''}" aria-label="${dl(k)}, ${cash(v)}"`:'disabled'}><span>${i}</span>${t?`<strong>${(v<0?'−':'+')+Math.abs(v).toLocaleString('id-ID',{notation:'compact',maximumFractionDigits:Math.abs(v)<100?1:0})}</strong>`:''}</button>`}
+ for(let i=1,n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();i<=n;i++){const k=key+'-'+pad(i),t=d[k],v=dayNet(k);h+=`<button data-day="${k}" class="${v>0?'p':v<0?'n':''}" aria-label="${dl(k)}, ${cash(v)}"><span>${i}</span><strong>${v===0?'0':(v<0?'−':'+')+Math.abs(v).toLocaleString('id-ID',{notation:'compact',maximumFractionDigits:Math.abs(v)<100?1:0})}</strong></button>`}
  $('cal').innerHTML=h;$('months').innerHTML=T.length?bars([...by(t=>dl(t.close,{month:'short',year:'numeric'}))].reverse()):none('Belum ada data.')}
 function ana(){const D=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'],box=(t,m)=>`<div><h3 style="margin-bottom:8px">${t}</h3>${bars(m)}</div>`;
  if(!T.length){$('ana').innerHTML=none('Belum ada data untuk dianalisa.');return}
@@ -306,7 +308,7 @@ function hitung(id,to,f){const e=$(id),k=S.cur+(S.acc||''),o=last[id],from=o&&o.
  (function step(t){if(last[id]!==me)return;const p=Math.max(0,Math.min(1,(t-t0)/900));e.textContent=f(p===1?to:from+(to-from)*(1-(1-p)**3));if(p<1)requestAnimationFrame(step);else me.done=true})(t0)
  ;setTimeout(()=>{if(last[id]===me&&!me.done){me.done=true;last[id]={...me};e.textContent=f(to)}},1300)}
 const setAnim=()=>{let a='';try{a=localStorage.getItem('rapor-ea-anim')||''}catch{}document.documentElement.classList.toggle('noanim',a==='mati');return a};setAnim();
-const deep=()=>{const a=lv();return a?cash(Math.min(0,a.min)):sample?cash(Math.min(0,demo.min)*kk()):'–'};
+const deep=()=>{const a=lv(),raw=a?Math.min(0,a.min):sample?Math.min(0,demo.min)*kk():0;const v=statVal('fmin',raw);return (a||sample)?cash(v):'–'};
 const today=()=>{const a=lv(),k=a&&a.live.waktu?teks(a.live.waktu,10):dk(new Date());return T.filter(t=>t.close.startsWith(k))};
 const accs=()=>{try{return JSON.parse(localStorage.getItem('rapor-ea-akun'))||['']}catch{return['']}},act=()=>localStorage.getItem('rapor-ea-aktif')||'';
 const newAcc=()=>{const id='a'+Date.now().toString(36);localStorage.setItem('rapor-ea-akun',JSON.stringify([...accs(),id]));localStorage.setItem('rapor-ea-aktif',id)};
@@ -336,8 +338,10 @@ function panel(){const a=today(),n=todayProfit(),end=getBalance(),st=end-n;
  if($('lmax')){$('lmax').style.cursor='pointer';$('lmax').onclick=()=>editStat('lmax','Loss terbesar',z=>z.big,true)}$('pp').innerHTML=a.length?(st>0?`<b class="${cl(n)}">${n<0?'▼ −':'▲ +'}${nf(Math.abs(n/st*100),2)}%</b> dari balance`:a.length+' trade'):'Belum ada trade ditutup hari ini';
  let b=0;const z=stats(T,S.start),c=[0,...a.map(t=>b+=net(t))],mn=Math.min(...c),mx=Math.max(...c),L=c.map((v,i)=>(i/(c.length-1||1)*100).toFixed(1)+','+(56-(v-mn)/(mx-mn||1)*50).toFixed(1)).join(' '),col=n<0?'#ff6464':'#34e27f';
  $('pc1').innerHTML=a.length?`<polygon points="0,60 ${L} 100,60" fill="${col}" fill-opacity=".3"/><polyline points="${L}" fill="none" stroke="${col}" stroke-width="1.800" pathLength="1" stroke-linejoin="round"/>`:'';{const d=$('pdot');d.hidden=!a.length;d.style.color=col;d.style.top=`calc(24% - 10px + ${(56-(c[c.length-1]-mn)/(mx-mn||1)*50)/60*76}%)`}
- hitung('ps',end,bal);$('pw').textContent=z.w;$('pl').textContent=z.l;$('pr').textContent=z.w+z.l?nf(z.wr,z.wr%1&&z.wr>99?1:0)+'%':'–';$('ring').style.setProperty('--w',z.w+z.l?z.wr:0);$('pd').textContent=S.start>0&&T.length?nf(z.ddp,1)+'%':'–';
- const f0=T.reduce((x,t)=>{const o=t.open||t.close;return!x||o<x?o:x},'');$('since').textContent=f0?'sejak '+dl(f0):'belum ada trade';$('lmax').textContent=z.big?cash(z.big):T.length?abs(0):'–';$('lmax').className=z.big?'down':'';
+ hitung('ps',end,bal);
+ const winV=statVal('win',z.w),loseV=statVal('loss',z.l),ddV=statVal('dd',z.ddp),lmaxV=statVal('lmax',z.big||0);
+ $('pw').textContent=Math.round(winV);$('pl').textContent=Math.round(loseV);$('pr').textContent=winV+loseV?nf(winV/(winV+loseV)*100, (winV/(winV+loseV)*100)%1&&winV/(winV+loseV)*100>99?1:0)+'%':'–';$('ring').style.setProperty('--w',winV+loseV?winV/(winV+loseV)*100:0);$('pd').textContent=S.start>0&&T.length?nf(ddV,1)+'%':'–';
+ const f0=T.reduce((x,t)=>{const o=t.open||t.close;return!x||o<x?o:x},'');$('since').textContent=f0?'sejak '+dl(f0):'belum ada trade';$('lmax').textContent=lmaxV?cash(lmaxV):T.length?abs(0):'–';$('lmax').className=lmaxV?'down':'';
  const m=$('p-mkt'),v=m.value,sy=[...new Set(T.map(t=>t.sym))].sort();m.innerHTML=sy.map(x=>`<option>${esc(x)}</option>`).join('');m.value=sy.includes(v)?v:sy.includes('XAUUSD')?'XAUUSD':sy[0]||'';
  const f=$('p-tf'),fv=f.value||ea('tf')||'H1',all=['M1','M5','M15','M30','H1','H4','D1'];f.innerHTML=(all.includes(fv)?all:[fv,...all]).map(x=>`<option>${esc(x)}</option>`).join('');f.value=fv;$('ctl').disabled=!sample;tick()}
 let stopTxt='';
@@ -345,7 +349,7 @@ function tick(){if(!ready)return;const a=lv(),hidup=nyala(),on=sample?demo.run:h
  if(view!=='panel')return;if(sample&&on)demo.pos.forEach(p=>p.f+=(Math.random()-.5)*.5);
  const pos=sample?demo.pos.map(p=>({s:p.s,t:p.t,l:p.l,f:p.f*kk()})):a?(a.live.posisi||[]).map(p=>({s:teks(p.s),t:p.t==='sell'?'Sell':'Buy',l:angka(p.l),o:angka(p.o),f:angka(p.f)})):[],ada=sample||!!a,n=pos.length,f=sample?fl():a?angka(a.live.floating):0;
  if(sample)demo.min=Math.min(demo.min,f/kk());$('fmin').textContent=deep();$('fmin').className=ada?'down':'';$('fmn').textContent=sample?'demo':a?'sejak '+(a.dibuat?new Date(a.dibuat).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'EA dipasang'):'terisi setelah EA tersambung';$('engc').classList.toggle('on',on);
- $('pf').textContent=ada?cash(f):'–';$('pf').className=ada?cl(f):'';$('eqv').textContent=sample?bal(S.start+sum(T)+f):a?bal(angka(a.live.equity)):'–';$('po').textContent=(ada?n:'–')+(ea('maxt')?' / '+ea('maxt'):'');
+ $('pf').textContent=ada?cash(f):'–';$('pf').className=ada?cl(f):'';$('eqv').textContent=cash(getEquity());$('po').textContent=(ada?n:'–')+(ea('maxt')?' / '+ea('maxt'):'');
  $('md').textContent=sample?(on?'MODE AKTIF':'BERHENTI'):!a?'BELUM AKTIF':hidup?'LIVE':'TERPUTUS';$('md').className='pill'+(on?' on':'');
  $('es').textContent=sample?(on?'EA berjalan (demo)':'EA berhenti (demo)'):!a?'EA belum tersambung':!hidup?'MT5 terputus':on?'MT5 tersambung':'Algo Trading mati';$('es').className=on?'up':'';
  $('ed').textContent=sample?'Tombol ini belum mengendalikan MT5.':!a?'Sambungkan lewat menu Akun.':!hidup?'Data terakhir jam '+teks(a.live.waktu,19).slice(11,16)+' waktu server.':'Tahap pantau: tombol kontrol belum aktif.';
@@ -403,7 +407,7 @@ function editEq(){const b=getBalance(),f=floatNow(),cur=getEquity();
  body.querySelector('form').onsubmit=async e=>{e.preventDefault();const raw=$('eq-v').value.trim().replace('−','-').replace(',','.');
   if(raw===''){await keepSet({eqOverride:null});return}
   const v=Number(raw);if(isNaN(v)){$('eqerr').textContent='Harus angka.';return}
-  await keepSet({eqOverride:{base:v,at:b+f}})}}
+  await keepSet({eqOverride:{base:v,floatAt:floatNow(),totAt:sum(T)}})}}
 function editPer(p){const calc=sum(inPerFor(p)[0]),cur=periodNet(p);
  open('peredit',`<h2>Edit profit ${p==='all'?'Semua':p+' hari'}</h2><p class="mute sm" style="margin-bottom:12px">Hitungan: <b>${cash(calc)}</b></p><form><label>Nilai (${S.cur})<input id="per-v" inputmode="decimal" value="${cur}"></label><p class="mute sm">Jadi base. Profit baru di periode ini tetap nambah.</p><p id="pererr" class="down sm"></p><button class="main">Simpan</button></form>`);
  body.querySelector('form').onsubmit=async e=>{e.preventDefault();const raw=$('per-v').value.trim().replace('−','-').replace(',','.');
@@ -445,7 +449,7 @@ const lv=()=>S.acc?LV.akun.find(a=>a.login===S.acc):null;
 const nyala=()=>{const a=lv();return!!a&&a.live.nyambung!==false&&Date.now()-LV.ok<12000&&a.umur+(Date.now()-LV.ok)/1000<15};
 const teks=(v,n=40)=>String(v??'').slice(0,n),angka=v=>Number(v)||0;
 const rapi=t=>({id:teks(t.id),open:teks(t.open,19),close:teks(t.close,19),sym:teks(t.sym),type:t.type==='sell'?'sell':'buy',lot:angka(t.lot),op:angka(t.op),cp:angka(t.cp),comm:angka(t.comm),swap:angka(t.swap),profit:angka(t.profit),src:'live',note:''});
-function gabung(){const a=lv(),m=S.acc&&LV.t[S.acc];if(m){const ada=new Set(m.keys());T=T.filter(t=>!ada.has(t.id));T.push(...m.values())}if(a){S.cur=/^[A-Z]{3}$/.test(a.live.cur)?a.live.cur:S.cur;S.start=angka(a.live.balance)-sum(T);delete S.auto}}
+function gabung(){const a=lv(),m=S.acc&&LV.t[S.acc];if(m){const ada=new Set(m.keys());T=T.filter(t=>!ada.has(t.id));T.push(...m.values())}if(a){S.cur=/^[A-Z]{3}$/.test(a.live.cur)?a.live.cur:S.cur;if(!S.balOverride)S.start=angka(a.live.balance)-sum(T);delete S.auto}}
 async function minta(cfg,login,seq){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const q=await fetch(cfg.url+'/rest/v1/rpc/ft_baca',{method:'POST',signal:c.signal,headers:{apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({p_kode:cfg.kode,p_login:login||null,p_sesudah:seq||0})});
  if(!q.ok)throw new Error(q.status===401?'Publishable key salah.':q.status===403?'Kode panel salah.':q.status===404?'Kode SQL belum dijalankan di Supabase.':'Supabase menolak permintaan ('+q.status+').');return await q.json()}
  catch(e){throw new Error(e.name==='AbortError'||e instanceof TypeError?'Tidak bisa menghubungi Supabase. Cek internet dan URL project.':e.message)}finally{clearTimeout(t)}}
@@ -469,6 +473,7 @@ async function ambil(){const cfg=LV.cfg,no=++putar;if(!cfg)return;let jeda=1000;
 function umumkan(){if(!LV.baru.length||Date.now()-LV.baruAt<2500)return;const a=lv(),now=pd(teks(a.live.waktu,19)||'2000-01-01 00:00'),b=new Set(LV.baru),sisa=[];
  for(const s of ser(T)){const kena=s.list.filter(t=>b.has(t.id));if(!kena.length)continue;if((a.live.posisi||[]).some(p=>p.s===s.sym&&p.t===s.type&&teks(p.w)<s.close)){sisa.push(...kena.map(t=>t.id));continue}if(now-pd(s.close)<600000)kabar(s)}LV.baru=sisa}
 
+function restoreOverrides(){try{const o=JSON.parse(localStorage.getItem('rapor-ea-overrides')||'{}');if(o&&typeof o==='object'){for(const k of['balOverride','eqOverride','todayOverride','perOverride','dayOverride','serOverride','statOverride','histTotalOverride'])if(o[k]!=null)S[k]=o[k]}}catch{}}
 async function load(){trouble='';try{
   if(!db)db=await limit(Promise.resolve(window.claude?.use?.('db')??null));
   if(!db){T=mkSample(1);sample=true;S={...S,start:1000};trouble='Data asli tidak terbuka di sini. Yang tampil cuma data contoh.'}
@@ -477,13 +482,13 @@ async function load(){trouble='';try{
    batches={};T=[];const seen=new Set();b.docs.forEach(d=>{const a=JSON.parse(d.data().json||'[]');batches[d.id]=a;a.forEach(t=>{if(!seen.has(t.id)){seen.add(t.id);T.push({...t,b:d.id})}})});
    gabung();sample=!T.length&&!lv()&&!(LV.cfg&&S.acc);if(sample){if(fresh)S.cur='IDR';const K=S.cur==='IDR'?16000:1;T=mkSample(K);if(!S.start)S={...S,start:1000*K,auto:1}}}
  }catch(e){if(!ready||sample){T=[];sample=false}trouble='Data belum berhasil dimuat. Cek koneksi lalu coba lagi.'}
- sort();ready=true;render()}
+ restoreOverrides();sort();ready=true;render()}
 const strip=a=>a.map(({b,...t})=>t);
 async function putBatch(id,a){a=strip(a);if(a.length)await db.doc('batches/'+id).set({json:JSON.stringify(a)});else await db.doc('batches/'+id).delete();batches[id]=a}
 async function addTrades(a){if(!db)throw 0;
  for(let i=0;i<a.length;i+=300)await putBatch('b'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6),a.slice(i,i+300));
  await load()}
-async function saveSet(o){const{auto,...s}={...S,...o};if(!db)throw 0;await db.doc('settings/main').set(s);S=s}
+async function saveSet(o){const{auto,...s}={...S,...o};S=s;try{localStorage.setItem('rapor-ea-overrides',JSON.stringify({balOverride:S.balOverride,eqOverride:S.eqOverride,todayOverride:S.todayOverride,perOverride:S.perOverride,dayOverride:S.dayOverride,serOverride:S.serOverride,statOverride:S.statOverride,histTotalOverride:S.histTotalOverride}))}catch{}if(!db)throw 0;await db.doc('settings/main').set(s)}
 let busy=false;
 async function del(id){const t=T.find(x=>x.id===id);if(!t||busy)return;if(t.src==='live'){render();toast('Trade dari MT5 tidak bisa dihapus di sini');return}
  if(sample){T=T.filter(x=>x!==t);render();toast('Trade contoh dihapus dari layar',()=>{T.push(t);sort();render()});return}
@@ -543,7 +548,7 @@ document.addEventListener('click',async e=>{const t=e.target,a=t.closest('[data-
  else if(a==='save'&&pending){const p=pending,b=$('save');b.disabled=true;b.textContent='Menyimpan…';try{if(p.fresh){const has=accs().find(x=>p.acc&&peek(x).s.acc===p.acc);if(has!==undefined){localStorage.setItem('rapor-ea-aktif',has);await load();const old=new Set(sample?[]:T.map(t=>t.id));p.a=p.a.filter(t=>!old.has(t.id))}else{newAcc();await load()}p.fresh=0}const o={};if(p.acc)o.acc=p.acc;if(p.start&&(!S.start||S.auto))o.start=p.start;else if(S.auto)o.start=0;if(p.cur||fresh)o.cur=p.cur||'USD';if(Object.keys(o).length)await saveSet(o);await addTrades(p.a);month=null;close();toast(p.a.length+' trade masuk')}catch{$('res').textContent='Belum semua tersimpan. Cek koneksi lalu coba lagi.';b.disabled=false;b.textContent='Coba simpan lagi'}}
  else if(t.closest('[data-del]')){const id=t.closest('[data-del]').dataset.del;close();del(id)}
  else if(t.closest('[data-p]')){per=t.closest('[data-p]').dataset.p;home();editPer(per)}
- else if(t.closest('[data-day]')){const ds=t.closest('[data-day]').dataset.day;if(e.target.closest('strong')||e.shiftKey)editDay(ds);else dayS(ds)}
+ else if(t.closest('[data-day]')){const ds=t.closest('[data-day]').dataset.day;if(e.target.closest('strong')||e.shiftKey||!T.some(x=>x.close.startsWith(ds)))editDay(ds);else dayS(ds)}
  else if(t.closest('[data-editser]')){e.stopPropagation();editSer(t.closest('[data-editser]').dataset.editser)}
  else if(t.closest('[data-editday]')){e.stopPropagation();editDay(t.closest('[data-editday]').dataset.editday)}
  else if(t.closest('[data-ser]'))serS(t.closest('[data-ser]').dataset.ser);
